@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 LOCAL_DATA_FOLDER = Path("./")
-DATA_PATH = LOCAL_DATA_FOLDER / "dashboard_data" / "september_2026.parquet"
+DATA_PATH = LOCAL_DATA_FOLDER / "dashboard_data" / "october_2026.parquet"
 
 BASELINE_YEAR = "2019"
 GROUP_COLUMNS = ["NTD ID", "Agency", "UZA Name"]
@@ -40,8 +40,6 @@ TYPES_OF_SERVICE = {
 
 
 # ---------- Loading ----------
-
-
 def load_ridership(path=DATA_PATH):
     df = pd.read_parquet(path)
     df["UZA Name"] = df["UZA Name"].str.replace("--", "-", regex=False)
@@ -49,8 +47,6 @@ def load_ridership(path=DATA_PATH):
 
 
 # ---------- Date / column helpers ----------
-
-
 def get_current_year(df):
     return df.columns[-1][-4:]
 

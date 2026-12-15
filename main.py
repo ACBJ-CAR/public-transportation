@@ -66,7 +66,9 @@ def get_comparison_months():
 comparison_months = get_comparison_months()
 
 months_2019 = [f"{month}/2019" for month in range(1, int(max_month))]
-months_current_year = [f"{month}/{latest_year}" for month in range(1, int(max_month))]
+months_current_year = [
+    f"{month}/{latest_year}" for month in range(1, int(max_month) + 1)
+]
 
 system_rows = UPT_data.loc[
     UPT_data["NTD ID"].notna()
@@ -256,5 +258,55 @@ agency_ytd_totals.head(10)
 # %%
 metro_ytd_totals = add_trend_statistics(metro_ytd_totals)
 metro_ytd_totals.head(10)
+
+# %%
+# Only count agencies with a full set of months in both years, so a missing month
+# doesn't make an agency look like it's below 2019
+months_baseline = [f"{m}/2019" for m in range(1, int(max_month) + 1)]
+months_current = [f"{m}/{latest_year}" for m in range(1, int(max_month) + 1)]
+
+agency_months = system_rows.groupby(["NTD ID", "Agency", "UZA Name"])[
+    months_baseline + months_current
+].sum(min_count=1)
+
+has_complete_data = agency_months.notna().all(axis=1) & (
+    agency_months[months_baseline].sum(axis=1) > 0
+)
+
+recovery_col = f"Recovery, {latest_year} vs 2019"
+comparable = agency_ytd_totals.loc[
+    agency_ytd_totals.index.isin(has_complete_data[has_complete_data].index)
+]
+below_2019 = comparable[comparable[recovery_col] < 1]
+
+n_below, n_total = len(below_2019), len(comparable)
+print(
+    f"{n_below:,} of {n_total:,} agencies ({n_below / n_total:.1%}) are operating "
+    f"below their 2019 YTD ridership (Jan–{calendar.month_name[int(max_month)]} {latest_year})"
+)
+
+below_2019.sort_values(recovery_col)  # the list itself, lowest recovery first
+
+
+# %%
+# Running YTD total for every month, one row per metro (all agencies and modes combined)
+metro_ytd = ytd_totals("metro", through_month=12)
+
+baseline_cols = [f"{m}/2019" for m in range(1, 13)]
+post_2019_cols = [c for c in metro_ytd.columns if int(c.split("/")[1]) > 2019]
+
+# 2019 YTD through the same month, lined up under each post-2019 column
+baseline = metro_ytd[baseline_cols].where(
+    metro_ytd[baseline_cols] != 0
+)  # 0 -> NaN, not inf
+baseline_matched = baseline[[f"{c.split('/')[0]}/2019" for c in post_2019_cols]]
+baseline_matched.columns = post_2019_cols
+
+metro_pct_of_2019_ytd = metro_ytd[post_2019_cols] / baseline_matched * 100
+
+latest_col = f"{int(max_month)}/{latest_year}"
+metro_pct_of_2019_ytd = metro_pct_of_2019_ytd.sort_values(latest_col, ascending=False)
+
+metro_pct_of_2019_ytd.to_clipboard()
 
 # %%
